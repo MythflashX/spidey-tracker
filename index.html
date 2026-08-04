@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPIDEY TRACKER — v4.2.0</title>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   SPIDEY TRACKER · toy UI · fan-made tribute
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --navy-0:#060b24; --navy-1:#0d1440;
+  --frame-lo:#1b4f80; --frame-mid:#2f7fc4; --frame-hi:#63b6ea;
+  --ink:#08101f;
+  --panel:#262b33; --panel-lo:#1b1f26; --panel-hi:#3a4049;
+  --cyan:#7fd4f0;  --cyan-dim:#5b93ab;
+  --gold:#f5c542;  --gold-lo:#8a5a10;
+  --red:#ef5b57;   --red-lo:#8c2420;
+  --green:#6dd36d; --green-lo:#2c6b2c;
+  --lcd:#8dff62;   --lcd-bg:#16301a;
+  --white:#f2f6ff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(ellipse at 50% 10%,#1c2a72 0%,var(--navy-1) 48%,var(--navy-0) 100%);
+  color:var(--white);
+  font-family:"Courier New",ui-monospace,monospace;
+  font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 12px 24px;overflow-x:hidden;
+}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+
+/* ── shell ──────────────────────────────────────────────────── */
+#shell{
+  width:100%;max-width:1180px;padding:10px;
+  background:linear-gradient(180deg,var(--frame-mid),#276ba8);
+  box-shadow:
+    inset 4px 4px 0 var(--frame-hi), inset -4px -4px 0 var(--frame-lo),
+    0 0 0 4px var(--ink), 0 0 0 7px #3f7fd0, 0 14px 0 -2px rgba(0,0,0,.5);
+}
+
+/* ── top bar ────────────────────────────────────────────────── */
+#topbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.corner-btn{
+  width:58px;height:58px;flex:none;background:#e9edf5;display:grid;place-items:center;cursor:pointer;
+  box-shadow:inset 3px 3px 0 #fff,inset -3px -3px 0 #8c94a8,0 0 0 3px var(--ink);
+}
+.corner-btn.dark{
+  background:#1a1420;
+  box-shadow:inset 3px 3px 0 #4a3c56,inset -3px -3px 0 #0a0610,0 0 0 3px var(--ink),0 0 0 6px var(--gold);
+}
+.corner-btn:active{transform:translate(2px,2px)}
+.plaque{
+  flex:1;display:flex;justify-content:center;align-items:center;overflow:hidden;position:relative;
+  background:linear-gradient(180deg,#12224e,#0a1436);padding:6px 10px;
+  box-shadow:inset 3px 3px 0 #3f6fc0,inset -3px -3px 0 #061024,0 0 0 3px var(--ink),0 0 0 6px #cfd8ea;
+}
+.plaque::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.2) 50%,transparent 58%);
+  transform:translateX(-120%);animation:sheen 5s ease-in-out infinite;
+}
+.plaque canvas{max-width:100%;height:auto}
+@keyframes sheen{0%,72%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
+
+/* ── body grid ──────────────────────────────────────────────── */
+#body{display:grid;grid-template-columns:64px minmax(0,1fr) 252px;gap:8px;align-items:stretch}
+#rail{display:flex;flex-direction:column;gap:8px}
+.rail-btn{
+  height:52px;background:#eef1f7;cursor:pointer;display:grid;place-items:center;
+  color:#1a2438;font-size:19px;line-height:1;
+  box-shadow:inset 3px 3px 0 #fff,inset -3px -3px 0 #7f89a0,0 0 0 3px var(--ink);
+}
+.rail-btn:active{transform:translate(2px,2px)}
+.rail-btn.on{background:var(--gold);box-shadow:inset 3px 3px 0 #ffe58a,inset -3px -3px 0 var(--gold-lo),0 0 0 3px var(--ink)}
+.rail-btn.chibi{background:transparent;box-shadow:none;height:auto;flex:1;align-items:flex-end;cursor:default}
+
+/* ── map viewport ───────────────────────────────────────────── */
+#viewport{
+  position:relative;background:#0a2340;overflow:hidden;aspect-ratio:56/38;
+  box-shadow:inset 3px 3px 0 #05121f,inset -3px -3px 0 #2a6fa8,0 0 0 3px var(--ink);
+}
+#mapCanvas,#fxCanvas{position:absolute;inset:0;width:100%;height:100%}
+#pinLayer{position:absolute;inset:0}
+
+.pin{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;cursor:pointer}
+.pin i{position:absolute;inset:0;border-radius:50%;animation:pop .3s steps(4)}
+.pin.rumor  i{background:var(--red);  box-shadow:0 0 0 2px var(--ink),inset -3px -3px 0 var(--red-lo),  inset 3px 3px 0 #ff9b96}
+.pin.confirm i{background:var(--green);box-shadow:0 0 0 2px var(--ink),inset -3px -3px 0 var(--green-lo),inset 3px 3px 0 #b6f3b6}
+.pin.event  i{background:var(--gold); box-shadow:0 0 0 2px var(--ink),inset -3px -3px 0 var(--gold-lo), inset 3px 3px 0 #ffeaa0}
+.pin::after{
+  content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid currentColor;
+  opacity:0;animation:ping 2.2s linear infinite;
+}
+.pin.rumor{color:var(--red)} .pin.confirm{color:var(--green)} .pin.event{color:var(--gold)}
+.pin:hover i{filter:brightness(1.4)}
+.pin.hot i{animation:pop .3s steps(4), jitter .45s steps(2) infinite}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes ping{0%{opacity:.9;transform:scale(.8)}70%{opacity:0;transform:scale(2.6)}100%{opacity:0}}
+@keyframes jitter{50%{transform:translateY(-3px)}}
+
+#callout{
+  position:absolute;max-width:230px;padding:7px 9px;z-index:6;
+  background:#f6e7c8;color:#241708;font-size:10px;line-height:1.55;
+  box-shadow:0 0 0 3px var(--ink),4px 4px 0 rgba(0,0,0,.45);
+  pointer-events:none;opacity:0;transition:opacity .15s;
+}
+#callout.show{opacity:1}
+#callout::after{
+  content:"";position:absolute;left:16px;bottom:-9px;width:0;height:0;
+  border:6px solid transparent;border-top-color:#f6e7c8;filter:drop-shadow(0 3px 0 var(--ink));
+}
+
+#lcd{
+  position:absolute;top:8px;right:8px;padding:5px 8px;z-index:6;
+  background:var(--lcd-bg);color:var(--lcd);font-size:11px;min-width:136px;
+  text-shadow:0 0 6px rgba(141,255,98,.7);
+  box-shadow:inset 2px 2px 0 #071508,inset -2px -2px 0 #2d5c32,0 0 0 3px var(--ink);
+}
+#lcd small{display:block;font-size:8px;opacity:.62;letter-spacing:.14em}
+
+#radar{
+  position:absolute;right:10px;bottom:10px;width:80px;height:80px;border-radius:50%;z-index:6;
+  background:radial-gradient(circle,#0d3550 0%,#061a29 72%);overflow:hidden;
+  box-shadow:0 0 0 3px var(--ink),inset 0 0 0 2px #1d5f86;
+}
+#radar::before{content:"";position:absolute;inset:14px;border-radius:50%;border:1px solid rgba(125,255,190,.2)}
+#radar::after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(109,211,109,.5),rgba(109,211,109,0) 62deg,transparent 360deg);
+  animation:sweep 2.6s linear infinite;
+}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.blip{
+  position:absolute;width:4px;height:4px;background:var(--lcd);border-radius:50%;
+  box-shadow:0 0 5px var(--lcd);animation:blipfade 2.6s linear;
+}
+@keyframes blipfade{0%{opacity:1}70%{opacity:.2}100%{opacity:0}}
+
+#viewport::after{ /* scanlines + vignette */
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:8;
+  background:
+    repeating-linear-gradient(0deg,rgba(0,0,0,.15) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%,transparent 56%,rgba(0,0,0,.42) 100%);
+  animation:flicker 5s steps(12) infinite;
+}
+@keyframes flicker{0%,96%{opacity:1}97%{opacity:.84}98%{opacity:1}99%{opacity:.92}}
+
+/* ── side panels ────────────────────────────────────────────── */
+#side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel{
+  background:var(--panel);display:flex;flex-direction:column;min-height:0;
+  box-shadow:inset 3px 3px 0 var(--panel-lo),inset -3px -3px 0 var(--panel-hi),0 0 0 3px var(--ink);
+}
+.panel.grow{flex:1}
+.panel h2{
+  font-size:10px;padding:5px 8px;background:#0f1a3c;color:var(--cyan);
+  border-bottom:3px solid var(--ink);letter-spacing:.14em;
+  display:flex;justify-content:space-between;align-items:center;flex:none;
+}
+.panel h2 b{color:var(--gold);font-size:9px}
+#feed{flex:1;overflow:hidden;padding:6px;font-size:9px;line-height:1.55;min-height:150px}
+.entry{display:flex;gap:5px;margin-bottom:5px;color:#b3bfd4;animation:slidein .28s steps(3)}
+.entry time{color:var(--cyan-dim);flex:none}
+.entry .tag{flex:none;padding:0 3px;color:#0a0a0a;font-size:8px;align-self:flex-start}
+.tag.r{background:var(--red)} .tag.c{background:var(--green)} .tag.e{background:var(--gold)}
+@keyframes slidein{from{opacity:0;transform:translateX(12px)}}
+
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px}
+.stat{background:#1b1f26;padding:5px 6px;box-shadow:inset 2px 2px 0 #0d1014,inset -2px -2px 0 #333a45}
+.stat span{display:block;font-size:8px;color:var(--cyan-dim);letter-spacing:.1em}
+.stat b{font-size:16px;color:var(--lcd);text-shadow:0 0 6px rgba(141,255,98,.5)}
+
+#threat{padding:8px;font-size:9px;color:#b3bfd4}
+#threatbar{height:12px;background:#12161c;margin-top:6px;overflow:hidden;
+  box-shadow:inset 2px 2px 0 #080a0d,inset -2px -2px 0 #333a45}
+#threatfill{height:100%;width:38%;transition:width .6s steps(8);
+  background:repeating-linear-gradient(90deg,var(--gold) 0 6px,#d8a52c 6px 12px)}
+
+/* ── bottom bars ────────────────────────────────────────────── */
+#btnrows{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.tbtn{
+  background:#9fd4f2;color:#0d2233;font-size:10px;padding:6px 11px;cursor:pointer;
+  letter-spacing:.1em;user-select:none;
+  box-shadow:inset 2px 2px 0 #e0f3ff,inset -2px -2px 0 #4785ab,0 0 0 3px var(--ink);
+}
+.tbtn:active{transform:translate(2px,2px)}
+.tbtn.on{background:var(--gold);box-shadow:inset 2px 2px 0 #ffeaa0,inset -2px -2px 0 var(--gold-lo),0 0 0 3px var(--ink)}
+.tbtn.alert{
+  background:var(--red);color:#fff;animation:alertblink 1s steps(2) infinite;
+  box-shadow:inset 2px 2px 0 #ff9b96,inset -2px -2px 0 var(--red-lo),0 0 0 3px var(--ink);
+}
+@keyframes alertblink{50%{filter:brightness(1.5)}}
+.spacer{flex:1}
+#btnSound{padding:4px 12px;display:flex;align-items:center}
+
+#statusbar{display:flex;gap:8px;align-items:center;margin-top:8px}
+#statusstrip{
+  flex:1;height:34px;background:var(--panel-lo);position:relative;overflow:hidden;display:flex;align-items:center;
+  box-shadow:inset 3px 3px 0 #0c0f13,inset -3px -3px 0 var(--panel-hi),0 0 0 3px var(--ink);
+}
+#marquee{white-space:nowrap;font-size:11px;color:var(--cyan);padding-left:10%;animation:march 34s linear infinite}
+@keyframes march{to{transform:translateX(-100%)}}
+
+/* ── CTAs / footer ──────────────────────────────────────────── */
+#ctas{width:100%;max-width:1180px;display:flex;justify-content:space-between;margin-top:14px}
+.cta{
+  background:var(--gold);color:#2a1a02;font-size:12px;padding:9px 17px;cursor:pointer;
+  letter-spacing:.12em;text-decoration:none;
+  box-shadow:inset 3px 3px 0 #ffe58a,inset -3px -3px 0 var(--gold-lo),0 0 0 3px var(--ink),0 5px 0 -1px rgba(0,0,0,.5);
+}
+.cta:active{transform:translateY(3px);box-shadow:inset 3px 3px 0 #ffe58a,inset -3px -3px 0 var(--gold-lo),0 0 0 3px var(--ink)}
+footer{margin-top:20px;text-align:center;font-size:9px;color:#6f7fa8;line-height:2;letter-spacing:.12em}
+footer b{color:var(--red);font-size:16px;letter-spacing:.22em;display:block}
+footer i{font-style:normal;color:var(--cyan-dim);font-size:11px;letter-spacing:.34em}
+
+/* ── boot ───────────────────────────────────────────────────── */
+#boot{position:fixed;inset:0;z-index:100;background:var(--navy-0);display:flex;align-items:center;justify-content:center;padding:14px}
+#boot.done{animation:bootout .5s steps(5) forwards}
+@keyframes bootout{to{opacity:0;visibility:hidden}}
+#bootframe{
+  width:100%;max-width:1180px;padding:10px;background:linear-gradient(180deg,var(--frame-mid),#276ba8);
+  box-shadow:inset 4px 4px 0 var(--frame-hi),inset -4px -4px 0 var(--frame-lo),0 0 0 4px var(--ink),0 0 0 7px #3f7fd0;
+}
+#bootscreen{
+  background:linear-gradient(180deg,#33383f,#22262c);height:320px;padding:16px;position:relative;overflow:hidden;
+  box-shadow:inset 3px 3px 0 #1a1d22,inset -3px -3px 0 #474d57,0 0 0 3px var(--ink);
+}
+#bootlog{font-size:11px;line-height:1.8;color:#7c838f}
+#bootlog span{color:var(--cyan-dim)}
+#spinner{position:absolute;top:8px;left:50%;margin-left:-30px}
+#bootbar{
+  margin-top:9px;height:38px;background:#2c3138;position:relative;display:grid;place-items:center;
+  box-shadow:inset 3px 3px 0 #1a1d22,inset -3px -3px 0 #474d57,0 0 0 3px var(--ink);
+}
+#bootfill{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .18s steps(4);
+  background:repeating-linear-gradient(90deg,#2f7fc4 0 8px,#3f92da 8px 16px)}
+#bootbar b{position:relative;font-size:13px;color:var(--cyan);letter-spacing:.3em}
+#skip{position:absolute;right:12px;bottom:10px;font-size:9px;color:#5f6874;letter-spacing:.1em}
+
+/* ── responsive ─────────────────────────────────────────────── */
+@media (max-width:920px){
+  #body{grid-template-columns:58px minmax(0,1fr)}
+  #side{grid-column:1/-1}
+  #feed{min-height:120px}
+  .rail-btn.chibi{display:none}
+}
+@media (max-width:600px){
+  #body{grid-template-columns:1fr}
+  #rail{flex-direction:row;overflow-x:auto}
+  .rail-btn{min-width:46px;height:44px}
+  #ctas{flex-direction:column;gap:8px}
+  .cta{text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ BOOT ═══════════════════════════════════════════════════ -->
+<div id="boot">
+  <div id="bootframe">
+    <div class="plaque" style="margin-bottom:8px"><canvas id="bootLogo" height="48"></canvas></div>
+    <div id="bootscreen">
+      <canvas id="spinner" width="60" height="60"></canvas>
+      <div id="bootlog"></div>
+      <div id="skip">CLICK TO SKIP</div>
+    </div>
+    <div id="bootbar"><div id="bootfill"></div><b id="boottext">LOADING</b></div>
+  </div>
+</div>
+
+<!-- ══ APP ════════════════════════════════════════════════════ -->
+<div id="shell">
+  <div id="topbar">
+    <div class="corner-btn dark" title="Operator"><canvas id="maskIcon" width="46" height="46"></canvas></div>
+    <div class="plaque"><canvas id="logoCanvas" height="48"></canvas></div>
+    <div class="corner-btn" title="Web Watch"><canvas id="spiderIcon" width="44" height="36"></canvas></div>
+  </div>
+
+  <div id="body">
+    <div id="rail">
+      <div class="rail-btn on" data-toggle title="Signal">Ø</div>
+      <div class="rail-btn" data-toggle title="Scanner">S</div>
+      <div class="rail-btn" data-toggle title="Trace">T</div>
+      <div class="rail-btn" id="railSpider" title="Ping"><canvas width="34" height="28"></canvas></div>
+      <div class="rail-btn chibi"><canvas id="chibiIcon" width="52" height="68"></canvas></div>
+    </div>
+
+    <div id="viewport">
+      <canvas id="mapCanvas" width="224" height="152"></canvas>
+      <canvas id="fxCanvas" width="224" height="152"></canvas>
+      <div id="pinLayer"></div>
+      <div id="callout"></div>
+      <div id="lcd"><small>GRID LOCK</small><span id="lcdText">40.7128N 73.9060W</span></div>
+      <div id="radar"></div>
+    </div>
+
+    <div id="side">
+      <div class="panel grow">
+        <h2>ACTIVITY LOG <b id="live">● LIVE</b></h2>
+        <div id="feed"></div>
+      </div>
+      <div class="panel">
+        <h2>SESSION</h2>
+        <div id="stats">
+          <div class="stat"><span>SIGHTINGS</span><b id="sCount">0</b></div>
+          <div class="stat"><span>CONFIRMED</span><b id="cCount">0</b></div>
+          <div class="stat"><span>REPORTS</span><b id="rCount">0</b></div>
+          <div class="stat"><span>UPTIME</span><b id="uTime">0:00</b></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>WEB WATCH</h2>
+        <div id="threat">
+          THREAT INDEX · <span id="threatName" style="color:var(--gold)">SCANNING…</span>
+          <div id="threatbar"><div id="threatfill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="btnrows">
+    <div class="tbtn on" data-toggle>A.I</div>
+    <div class="tbtn" data-toggle>A.B</div>
+    <div class="tbtn" data-toggle>PROF 1</div>
+    <div class="tbtn" data-toggle>PROF 2</div>
+    <div class="tbtn" data-toggle>PROF 3</div>
+    <div class="tbtn" id="btnTerrain">TERRAIN</div>
+    <div class="tbtn" data-toggle>DIV VIEW</div>
+    <div class="tbtn" id="btnCenter">CENTER LOC</div>
+    <div class="spacer"></div>
+    <div class="tbtn" data-toggle>CHAT</div>
+    <div class="tbtn" data-toggle>ARCHIVE</div>
+    <div class="tbtn" id="btnReport">REPORT SIGHTING</div>
+  </div>
+
+  <div id="statusbar">
+    <div id="statusstrip"><div id="marquee"></div></div>
+    <div class="tbtn" id="btnSound"><canvas id="sndIcon" width="26" height="20"></canvas></div>
+  </div>
+</div>
+
+<div id="ctas">
+  <a class="cta" href="#" onclick="return false">▶ WATCH TRAILER</a>
+  <a class="cta" href="#" onclick="return false">GET TICKETS</a>
+</div>
+
+<footer>
+  <b>SPIDER-MAN</b>
+  <i>BRAND NEW DAY</i>
+  <div style="margin-top:8px">POWERED BY SAMSUNG GALAXY · FAN-MADE TOY UI · NOT AFFILIATED WITH SONY OR MARVEL</div>
+</footer>
+
+<script>
+'use strict';
+/* ═══ 1. SPRITES ═══════════════════════════════════════════════ */
+const PAL = { K:'#160c18', R:'#e03a2f', W:'#ffffff', B:'#2b4fa8' };
+
+const SPR_SPIDER = [
+  "..K.....K..",
+  "...K...K...",
+  "K...KKK...K",
+  ".K.KKKKK.K.",
+  "..KKKKKKK..",
+  ".K.KKKKK.K.",
+  "K...KKK...K",
+  "...K...K...",
+  "..K.....K.."
+];
+const SPR_MASK = [
+  "...KKKKKK...",
+  ".KKKKKKKKKK.",
+  "KKKKKKKKKKKK",
+  "KKWWWKKWWWKK",
+  "KWWWWKKWWWWK",
+  "KWWWWKKWWWWK",
+  "KKWWWKKWWWKK",
+  "KKKKKKKKKKKK",
+  "KKKKKKKKKKKK",
+  ".KKKKKKKKKK.",
+  "..KKKKKKKK..",
+  "....KKKK...."
+];
+const SPR_CHIBI = [
+  "....KKKKK....",
+  "..KKRRRRRKK..",
+  ".KRRRRRRRRRK.",
+  ".KRWWKRKWWRK.",
+  ".KRWWKRKWWRK.",
+  ".KRRRRRRRRRK.",
+  "..KRRRRRRRK..",
+  "...KKKKKKK...",
+  "..KBRRRRRBK..",
+  ".KBBRRRRRBBK.",
+  ".KBBRRRRRBBK.",
+  ".KBBRRRRRBBK.",
+  "..KRRRRRRRK..",
+  "..KBBK.KBBK..",
+  "..KBBK.KBBK..",
+  "..KRRK.KRRK..",
+  "..KKKK.KKKK.."
+];
+const SPR_SPEAKER = [
+  "...KK....K.",
+  "..KKK.K..K.",
+  ".KKKK.K.K.K",
+  "KKKKK.K.K.K",
+  "KKKKK.K.K.K",
+  "KKKKK.K.K.K",
+  ".KKKK.K.K.K",
+  "..KKK.K..K.",
+  "...KK....K."
+];
+
+function drawSprite(ctx, spr, ox, oy, s, override){
+  const pal = Object.assign({}, PAL, override || {});
+  for (let y = 0; y < spr.length; y++){
+    const row = spr[y];
+    for (let x = 0; x < row.length; x++){
+      const col = pal[row[x]];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(ox + x * s, oy + y * s, s, s);
+    }
+  }
+}
+function paintSprite(cv, spr, override){
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const s = Math.max(1, Math.floor(Math.min(cv.width / spr[0].length, cv.height / spr.length)));
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  drawSprite(ctx, spr,
+    Math.floor((cv.width  - spr[0].length * s) / 2),
+    Math.floor((cv.height - spr.length    * s) / 2), s, override);
+}
+
+/* pixel logo: render tiny text, upscale nearest-neighbour */
+function paintLogo(cv){
+  const S = 4;
+  const tmp = document.createElement('canvas'), t = tmp.getContext('2d');
+  const setFont = () => { t.font = 'bold 11px "Courier New",monospace'; t.textBaseline = 'top'; };
+  tmp.width = 300; tmp.height = 12; setFont();
+  const wl = Math.ceil(t.measureText('SPIDEY').width);
+  const wr = Math.ceil(t.measureText('TRACKER').width);
+  const gap = 16, total = wl + gap + wr;
+  tmp.width = total; tmp.height = 12; setFont();
+  t.fillStyle = '#ffffff'; t.fillText('SPIDEY', 0, 0);
+  t.fillStyle = '#8fd4ff'; t.fillText('TRACKER', wl + gap, 0);
+
+  cv.width = total * S; cv.height = 12 * S;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(tmp, 0, 0, cv.width, cv.height);
+  // red spider-eye mask badge between the two words
+  drawSprite(c, SPR_MASK, wl * S + 8, 2, 4, { K:'#e03a2f' });
+}
+
+/* ═══ 2. PIXEL MAP ═════════════════════════════════════════════ */
+const MW = 56, MH = 38, CELL = 4;
+const mapCv = document.getElementById('mapCanvas');
+const mapCtx = mapCv.getContext('2d');
+mapCtx.imageSmoothingEnabled = false;
+
+/* coastline control tables: [row, x] — linearly interpolated */
+const MAN_L = [[0,19],[8,18],[16,19],[24,21],[31,24],[37,27]];
+const MAN_R = [[0,31],[8,32],[16,33],[24,33],[31,32],[37,30]];
+const NJ    = [[0,9],[10,7],[20,8],[30,6],[37,5]];
+const BK    = [[0,40],[8,38],[16,39],[24,38],[31,40],[37,43]];
+const BRIDGES = [27, 33];
+
+function lerpTable(tbl, y){
+  for (let i = 0; i < tbl.length - 1; i++){
+    const a = tbl[i], b = tbl[i + 1];
+    if (y >= a[0] && y <= b[0]){
+      const f = (y - a[0]) / (b[0] - a[0] || 1);
+      return a[1] + (b[1] - a[1]) * f;
+    }
+  }
+  return tbl[tbl.length - 1][1];
+}
+
+function cellAt(x, y){
+  if (y < 0 || y >= MH) return 'water';
+  const mL = lerpTable(MAN_L, y), mR = lerpTable(MAN_R, y);
+  const nj = lerpTable(NJ, y),    bk = lerpTable(BK, y);
+
+  if (x <= nj) return 'city';                          // New Jersey
+  if (x >= bk) return 'city';                          // Brooklyn / Queens
+  if (x >= mL && x <= mR){                             // Manhattan
+    const cx = (mL + mR) / 2;
+    if (y >= 10 && y <= 18 && Math.abs(x - cx) <= 2) return 'park';       // Central Park
+    return 'city';
+  }
+  if (y >= 14 && y <= 22 && Math.abs(x - (mR + 2)) < 0.6) return 'city';  // Roosevelt Is.
+  if (BRIDGES.indexOf(y) !== -1 && x > mR && x < bk) return 'bridge';     // East River spans
+  if (y === 5 && x > nj && x < mL) return 'bridge';                       // Hudson span
+  return 'water';
+}
+const isLand = (x, y) => x >= 0 && x < MW && cellAt(x, y) !== 'water';
+
+/* candidate pin cells — Manhattan first, plus a few boroughs */
+const CITY_CELLS = [];
+for (let y = 2; y < MH - 2; y++){
+  const mL = lerpTable(MAN_L, y), mR = lerpTable(MAN_R, y);
+  for (let x = 1; x < MW - 1; x++){
+    if (cellAt(x, y) !== 'city') continue;
+    if (x >= mL && x <= mR) CITY_CELLS.push([x, y], [x, y]);  // weight Manhattan 2x
+    else if (Math.random() < 0.06) CITY_CELLS.push([x, y]);
+  }
+}
+
+const THEMES = {
+  night:  { water:'#3b7fc0', wave:'#5199d6', block:'#0f1f33', street:'#26496a',
+            build:'#193150', park:'#2e8a52', shore:'#081019', bridge:'#e8b23f' },
+  terrain:{ water:'#22606f', wave:'#2f8296', block:'#2c3a1e', street:'#54703a',
+            build:'#3c4f28', park:'#5aa845', shore:'#0d1408', bridge:'#e8b23f' }
+};
+let theme = 'night';
+let frame = 0;
+
+function drawMap(){
+  const T = THEMES[theme];
+  for (let y = 0; y < MH; y++){
+    for (let x = 0; x < MW; x++){
+      const k = cellAt(x, y);
+      let col;
+      if (k === 'water'){
+        col = ((x * 7 + y * 13 + frame) % 31) < 2 ? T.wave : T.water;
+      } else if (k === 'park'){
+        col = T.park;
+      } else if (k === 'bridge'){
+        col = T.bridge;
+      } else if (!isLand(x - 1, y) || !isLand(x + 1, y) || !isLand(x, y - 1) || !isLand(x, y + 1)){
+        col = T.shore;                                       // 1px coastline
+      } else if (x % 4 === 0 || y % 5 === 0){
+        col = T.street;                                      // road grid
+      } else {
+        col = ((x * 3 + y * 5) % 7 === 0) ? T.build : T.block;  // block texture
+      }
+      mapCtx.fillStyle = col;
+      mapCtx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+  }
+  mapCtx.fillStyle = 'rgba(255,255,255,.05)';                // graticule
+  for (let x = 0; x < MW; x += 8) mapCtx.fillRect(x * CELL, 0, 1, MH * CELL);
+  for (let y = 0; y < MH; y += 8) mapCtx.fillRect(0, y * CELL, MW * CELL, 1);
+}
+
+/* ═══ 3. FX — swinging Spidey ══════════════════════════════════ */
+const fxCtx = document.getElementById('fxCanvas').getContext('2d');
+fxCtx.imageSmoothingEnabled = false;
+const FXW = 224, FXH = 152;
+let swing = null;
+
+function launchSwing(){
+  swing = { t:0, dir: Math.random() < 0.5 ? 1 : -1, y0: 40 + Math.random() * 50 };
+}
+function drawFx(){
+  fxCtx.clearRect(0, 0, FXW, FXH);
+  if (!swing) return;
+  swing.t += 0.007;
+  if (swing.t >= 1){ swing = null; return; }
+
+  const p = swing.t;
+  const x = swing.dir > 0 ? p * (FXW + 40) - 20 : FXW + 20 - p * (FXW + 40);
+  const y = swing.y0 + Math.sin(p * Math.PI * 3.2) * 24 - Math.sin(p * Math.PI) * 16;
+  const ax = x + swing.dir * 30;
+  const ay = Math.max(2, y - 52);
+
+  fxCtx.strokeStyle = 'rgba(255,255,255,.85)';
+  fxCtx.lineWidth = 1;
+  fxCtx.beginPath();
+  fxCtx.moveTo(ax, ay);
+  fxCtx.lineTo(x + 6, y + 4);
+  fxCtx.stroke();
+  drawSprite(fxCtx, SPR_CHIBI, Math.round(x), Math.round(y), 1);
+}
+
+/* ═══ 4. PINS ══════════════════════════════════════════════════ */
+const LOCATIONS = [
+  'QUEENSBORO BRIDGE','MIDTOWN ROOFTOPS','FEAST SHELTER','EMPIRE STATE OBS.',
+  "DELMAR'S BODEGA",'OSCORP TOWER','MIDTOWN HIGH','FOREST HILLS',"HELL'S KITCHEN",
+  'CENTRAL PARK WEST','COLUMBUS CIRCLE','BROOKLYN NAVY YARD','SANCTUM SANCTORUM',
+  'DAILY BUGLE HQ','WILLIAMSBURG PIER','HARLEM ROOFLINE','CHINATOWN ALLEY'
+];
+const SOURCES  = ['@webhead_watch','@qns_sighting','GALAXY PING','NEDCAM-04','FAN SUBMISSION','TRAFFIC CAM 22B','SCANNER FEED'];
+const VILLAINS = ['SCORPION','SHOCKER','RHINO','THE VULTURE','TOMBSTONE','HYDRO-MAN','MOLTEN MAN','BOOMERANG'];
+
+const pinLayer = document.getElementById('pinLayer');
+const callout  = document.getElementById('callout');
+const radar    = document.getElementById('radar');
+const pins = [];
+
+function addPin(opts){
+  opts = opts || {};
+  const cell = CITY_CELLS[Math.floor(Math.random() * CITY_CELLS.length)];
+  const roll = Math.random();
+  const kind = opts.kind || (roll < 0.52 ? 'rumor' : roll < 0.87 ? 'confirm' : 'event');
+
+  const el = document.createElement('div');
+  el.className = 'pin ' + kind + (opts.hot ? ' hot' : '');
+  el.style.left = ((cell[0] * CELL + CELL / 2) / (MW * CELL) * 100) + '%';
+  el.style.top  = ((cell[1] * CELL + CELL / 2) / (MH * CELL) * 100) + '%';
+  el.innerHTML = '<i></i>';
+
+  const data = {
+    kind: kind,
+    place: LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)],
+    source: SOURCES[Math.floor(Math.random() * SOURCES.length)],
+    conf: kind === 'confirm' ? 80 + Math.floor(Math.random() * 20)
+        : kind === 'event'   ? 100
+        : 20 + Math.floor(Math.random() * 45)
+  };
+  el.addEventListener('mouseenter', () => showCallout(el, data, false));
+  el.addEventListener('mouseleave', hideCallout);
+  el.addEventListener('click', () => { blip(880); showCallout(el, data, true); });
+
+  pinLayer.appendChild(el);
+  pins.push(el);
+  if (pins.length > 26) pins.shift().remove();
+  addBlip();
+  return data;
+}
+
+let calloutTimer = null;
+function showCallout(el, d, sticky){
+  const label = d.kind === 'confirm' ? 'CONFIRMED SIGHTING' : d.kind === 'event' ? 'LIVE EVENT' : 'RUMORED SIGHTING';
+  const hue   = d.kind === 'confirm' ? '#1d6b1d' : d.kind === 'event' ? '#8a5a10' : '#8c2420';
+  callout.innerHTML =
+    '<div style="color:' + hue + '">' + label + '</div>' +
+    '<div style="font-size:11px;margin:2px 0">' + d.place + '</div>' +
+    '<div style="opacity:.72">SRC ' + d.source + '</div>' +
+    '<div style="opacity:.72">CONFIDENCE ' + d.conf + '%</div>';
+  callout.style.left   = Math.min(parseFloat(el.style.left), 60) + '%';
+  callout.style.top    = 'auto';
+  callout.style.bottom = (100 - parseFloat(el.style.top) + 5) + '%';
+  callout.classList.add('show');
+  clearTimeout(calloutTimer);
+  if (sticky) calloutTimer = setTimeout(hideCallout, 2600);
+}
+function hideCallout(){ callout.classList.remove('show'); }
+
+function addBlip(){
+  const b = document.createElement('div');
+  b.className = 'blip';
+  const a = Math.random() * Math.PI * 2, r = Math.random() * 32;
+  b.style.left = (38 + Math.cos(a) * r) + 'px';
+  b.style.top  = (38 + Math.sin(a) * r) + 'px';
+  radar.appendChild(b);
+  setTimeout(() => b.remove(), 2600);
+}
+
+/* ═══ 5. FEED + COUNTERS ═══════════════════════════════════════ */
+const feed = document.getElementById('feed');
+const counters = { s:0, c:0, r:0 };
+const startedAt = Date.now();
+const pad = n => String(n).padStart(2, '0');
+
+function logEntry(d){
+  const tag  = d.kind === 'confirm' ? 'c' : d.kind === 'event' ? 'e' : 'r';
+  const word = d.kind === 'confirm' ? 'CONF' : d.kind === 'event' ? 'EVNT' : 'RUMR';
+  const now  = new Date();
+  const row  = document.createElement('div');
+  row.className = 'entry';
+  row.innerHTML =
+    '<time>' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + '</time>' +
+    '<span class="tag ' + tag + '">' + word + '</span><span>' + d.place + '</span>';
+  feed.prepend(row);
+  while (feed.children.length > 13) feed.lastChild.remove();
+
+  counters.s++;
+  if (d.kind === 'confirm') counters.c++;
+  counters.r += Math.floor(Math.random() * 4) + 1;
+  document.getElementById('sCount').textContent = counters.s;
+  document.getElementById('cCount').textContent = counters.c;
+  document.getElementById('rCount').textContent = counters.r;
+}
+
+setInterval(() => {
+  const s = Math.floor((Date.now() - startedAt) / 1000);
+  document.getElementById('uTime').textContent = Math.floor(s / 60) + ':' + pad(s % 60);
+}, 1000);
+
+const lcdText = document.getElementById('lcdText');
+setInterval(() => {
+  lcdText.textContent = (40.60 + Math.random() * 0.26).toFixed(4) + 'N ' +
+                        (73.85 + Math.random() * 0.25).toFixed(4) + 'W';
+}, 1400);
+
+const threatFill = document.getElementById('threatfill');
+const threatName = document.getElementById('threatName');
+setInterval(() => {
+  threatName.textContent = VILLAINS[Math.floor(Math.random() * VILLAINS.length)];
+  threatFill.style.width = (25 + Math.random() * 70) + '%';
+}, 5200);
+
+document.getElementById('marquee').textContent =
+  '◆ SPIDEY TRACKER v4.2.0 ONLINE · 35 COUNTRIES SYNCED ' +
+  '◆ FAN REPORTS OPEN — TAG YOUR SIGHTING ' +
+  '◆ NED LEEDS: "IF HE\'S OUT THERE, WE\'LL FIND HIM." ' +
+  '◆ POWERED BY SAMSUNG GALAXY ' +
+  '◆ WEB WATCH ADVISORY: ELEVATED ACTIVITY OVER QUEENS ';
+
+/* ═══ 6. SOUND ═════════════════════════════════════════════════ */
+let audio = null, soundOn = false;
+function blip(freq, dur){
+  if (!soundOn) return;
+  try{
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square';
+    o.frequency.value = freq || 660;
+    g.gain.setValueAtTime(0.05, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + (dur || 0.08));
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + (dur || 0.08));
+  }catch(e){ /* audio unavailable */ }
+}
+
+/* ═══ 7. CONTROLS ══════════════════════════════════════════════ */
+document.querySelectorAll('[data-toggle]').forEach(el => {
+  el.addEventListener('click', () => {
+    el.classList.toggle('on');
+    blip(el.classList.contains('on') ? 780 : 420);
+  });
+});
+document.getElementById('btnTerrain').addEventListener('click', function(){
+  theme = theme === 'night' ? 'terrain' : 'night';
+  this.classList.toggle('on');
+  drawMap(); blip(520);
+});
+document.getElementById('btnCenter').addEventListener('click', function(){
+  this.classList.add('on');
+  setTimeout(() => this.classList.remove('on'), 400);
+  logEntry(addPin({ hot:true }));
+  callout.innerHTML = '<div style="color:#8c2420">PROXIMITY ALERT</div>' +
+                      '<div style="font-size:11px;margin:2px 0">SIGHTING IN YOUR<br>DIRECT VICINITY</div>';
+  callout.style.left = '12%'; callout.style.top = 'auto'; callout.style.bottom = '56%';
+  callout.classList.add('show');
+  clearTimeout(calloutTimer);
+  calloutTimer = setTimeout(hideCallout, 3000);
+  launchSwing(); blip(1040, 0.14);
+});
+document.getElementById('btnReport').addEventListener('click', function(){
+  this.classList.add('alert');
+  const d = addPin({ kind:'rumor' });
+  d.source = 'YOUR REPORT';
+  logEntry(d);
+  setTimeout(() => this.classList.remove('alert'), 1500);
+  blip(300, 0.12);
+});
+document.getElementById('railSpider').addEventListener('click', () => { launchSwing(); blip(920, 0.1); });
+
+const sndIcon = document.getElementById('sndIcon');
+document.getElementById('btnSound').addEventListener('click', function(){
+  soundOn = !soundOn;
+  this.classList.toggle('on', soundOn);
+  paintSprite(sndIcon, SPR_SPEAKER, { K: soundOn ? '#0d2233' : '#6d8798' });
+  if (soundOn) blip(660);
+});
+
+/* ═══ 8. BOOT ══════════════════════════════════════════════════ */
+const BOOT_LINES = [
+  'INITIALIZING SPIDEY TRACKER v4.2.0...',
+  'BOOTING CORE SERVICES [OK]',
+  'INITIALIZING MAP RENDER PIPELINE...',
+  'LOADING BASE ASSETS: FRAME UI [OK]',
+  'LOADING BASE ASSETS: TICKER MODULE [OK]',
+  'STARTING EVENT BUS [OK]',
+  'CALIBRATING SPRITESHEET RENDERER [OK]',
+  'WARMING IMAGE CACHE...',
+  'CHECKING FONT REGISTRY [OK]',
+  'VALIDATING ROUTE HANDLERS [OK]',
+  'BUILDING API CONNECTION POOL...',
+  'AUTHENTICATING SESSION TOKENS [OK]',
+  'SYNCING 35 REGIONAL NODES [OK]',
+  'HANDSHAKE: SAMSUNG GALAXY UPLINK [OK]'
+];
+const bootLog  = document.getElementById('bootlog');
+const bootFill = document.getElementById('bootfill');
+const bootText = document.getElementById('boottext');
+const bootEl   = document.getElementById('boot');
+const spinCtx  = document.getElementById('spinner').getContext('2d');
+spinCtx.imageSmoothingEnabled = false;
+
+let spinT = 0;
+function drawSpinner(){
+  spinCtx.clearRect(0, 0, 60, 60);
+  spinCtx.save();
+  spinCtx.translate(30, 30);
+  spinCtx.rotate(Math.floor(spinT / 8) % 8 / 8 * Math.PI * 2);
+  spinCtx.translate(-30, -30);
+  drawSprite(spinCtx, SPR_SPIDER, 8, 12, 4, { K:'#e03a2f' });
+  spinCtx.restore();
+  spinT++;
+}
+
+let bootI = 0, booted = false;
+const bootTimer = setInterval(() => {
+  if (bootI >= BOOT_LINES.length){ finishBoot(); return; }
+  const div = document.createElement('div');
+  div.innerHTML = BOOT_LINES[bootI++].replace('[OK]', '<span>[OK]</span>');
+  bootLog.appendChild(div);
+  bootFill.style.width = (bootI / BOOT_LINES.length * 100) + '%';
+  blip(220 + bootI * 18, 0.03);
+}, 165);
+
+function finishBoot(){
+  if (booted) return;
+  booted = true;
+  clearInterval(bootTimer);
+  bootFill.style.width = '100%';
+  bootText.textContent = 'COMPLETE';
+  setTimeout(() => {
+    bootEl.classList.add('done');
+    setTimeout(() => { bootEl.style.display = 'none'; }, 520);
+    startApp();
+  }, 420);
+}
+bootEl.addEventListener('click', finishBoot);
+
+/* ═══ 9. START ═════════════════════════════════════════════════ */
+paintSprite(document.getElementById('maskIcon'),   SPR_MASK);
+paintSprite(document.getElementById('spiderIcon'), SPR_SPIDER);
+paintSprite(document.getElementById('chibiIcon'),  SPR_CHIBI);
+paintSprite(document.querySelector('#railSpider canvas'), SPR_SPIDER);
+paintSprite(sndIcon, SPR_SPEAKER, { K:'#6d8798' });
+paintLogo(document.getElementById('logoCanvas'));
+paintLogo(document.getElementById('bootLogo'));
+drawMap();
+
+function startApp(){
+  for (let i = 0; i < 9; i++) setTimeout(() => logEntry(addPin()), i * 190);
+  setTimeout(launchSwing, 1500);
+  setInterval(() => { if (Math.random() < 0.75) logEntry(addPin()); }, 3400);
+  setInterval(() => { if (!swing && Math.random() < 0.45) launchSwing(); }, 7000);
+  const live = document.getElementById('live');
+  setInterval(() => { live.style.opacity = live.style.opacity === '0.3' ? '1' : '0.3'; }, 700);
+}
+
+let last = 0;
+function loop(ts){
+  if (ts - last > 90){ frame++; drawMap(); last = ts; }
+  drawFx();
+  if (!booted) drawSpinner();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
