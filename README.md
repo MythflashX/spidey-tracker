@@ -4,6 +4,8 @@
 
 ### A pixel-art tribute to the *Spider-Man: Brand New Day* sighting tracker
 
+### Vibe-coded toy app just for fun
+
 **One HTML file. Zero dependencies. No build step. Just open it.**
 
 ![Dependencies](https://img.shields.io/badge/dependencies-0-e03a2f?style=flat-square)
